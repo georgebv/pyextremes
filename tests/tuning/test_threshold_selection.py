@@ -5,7 +5,7 @@ import pytest
 
 from pyextremes.tuning.threshold_selection import (
     _calculate_modified_parameters,
-    plot_parameter_stability,
+    plot_threshold_stability,
 )
 
 
@@ -27,23 +27,26 @@ def test_parameter_stability_low_mirrors_high(alpha):
 
 @pytest.mark.parametrize("extremes_type", ["high", "low"])
 @pytest.mark.parametrize("alpha", [None, 0.95])
-def test_parameter_stability_threshold_without_exceedances(extremes_type, alpha):
+def test_threshold_without_exceedances_is_left_out(extremes_type, alpha):
     sign = 1 if extremes_type == "high" else -1
     ts = sign * pd.Series(
         np.random.default_rng(0).standard_t(5, size=1000),
         index=pd.date_range("2000", periods=1000, freq="D"),
     )
     thresholds = [sign * 2.0, sign * (abs(ts).max() + 1)]
-    axes = plot_parameter_stability(
+    axes = plot_threshold_stability(
         ts,
+        return_period=10,
         thresholds=thresholds,
         extremes_type=extremes_type,
         alpha=alpha,
         n_samples=10,
     )
 
-    for ax in axes:
-        assert len(ax.lines) == (1 if alpha is None else 3)
+    # Shape, scale, and return values have confidence bounds; AIC scores do not
+    n_bounds = 0 if alpha is None else 2
+    for ax, n_lines in zip(axes, [1 + n_bounds, 1 + n_bounds, 2 * (1 + n_bounds), 2]):
+        assert len(ax.lines) == n_lines
         for line in ax.lines:
             values = dict(zip(line.get_xdata(), line.get_ydata()))
             assert np.isfinite(values[thresholds[0]])
