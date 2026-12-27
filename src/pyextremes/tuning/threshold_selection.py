@@ -201,6 +201,14 @@ def _calculate_modified_parameters(
         r=r,
     )
 
+    # Nothing to fit if no values exceed the threshold
+    if len(extremes) == 0:
+        result["shape"] = result["scale"] = np.nan
+        for parameter in ["shape", "scale"]:
+            for bound in ["lower", "upper"]:
+                result[f"{parameter}_ci_{bound}"] = None if alpha is None else np.nan
+        return result
+
     # Extreme low values are negated, so that they exceed the negated threshold
     sign = 1 if extremes_type == "high" else -1
     values = sign * extremes.values
@@ -279,6 +287,7 @@ def plot_parameter_stability(
         If None (default), plots parameter stability for 100 equally-spaced thresholds
         between 90th (10th if extremes_type='low') percentile
         and 10th largest (smallest if extremes_type='low') value in the series.
+        Thresholds without exceedances are shown as gaps.
     r : pandas.Timedelta or value convertible to timedelta, optional
         Duration of window used to decluster the exceedances.
         By default r='24h' (24 hours).
