@@ -9,7 +9,7 @@ import pandas as pd
 import scipy.stats
 
 from pyextremes import EVA
-from pyextremes.extremes import ExtremesTransformer, get_extremes
+from pyextremes.extremes import get_extremes
 from pyextremes.plotting import pyextremes_rc
 
 
@@ -200,18 +200,19 @@ def _calculate_modified_parameters(
         threshold=threshold,
         r=r,
     )
-    extremes_transformer = ExtremesTransformer(
-        extremes=extremes,
-        extremes_type=extremes_type,
-    )
+
+    # Extreme low values are negated, so that they exceed the negated threshold
+    sign = 1 if extremes_type == "high" else -1
+    values = sign * extremes.values
+    floc = sign * threshold
 
     # Get central estimates for shape and scale parameters
     c, _, scale = scipy.stats.genpareto.fit(
-        data=extremes_transformer.transformed_extremes,
-        floc=threshold,
+        data=values,
+        floc=floc,
     )
     result["shape"] = c
-    result["scale"] = scale - c * threshold
+    result["scale"] = scale - c * floc
 
     # Get confidence bounds
     if alpha is None:
@@ -225,11 +226,11 @@ def _calculate_modified_parameters(
         fit_parameters = [
             scipy.stats.genpareto.fit(
                 data=rng_generator.choice(
-                    a=extremes.values,
-                    size=len(extremes),
+                    a=values,
+                    size=len(values),
                     replace=True,
                 ),
-                floc=threshold,
+                floc=floc,
             )
             for _ in range(n_samples)
         ]
@@ -240,8 +241,7 @@ def _calculate_modified_parameters(
             q=[(1 - alpha) / 2, (1 + alpha) / 2],
         )
         result["scale_ci_lower"], result["scale_ci_upper"] = np.quantile(
-            a=np.transpose(fit_parameters)[2]
-            - np.transpose(fit_parameters)[0] * threshold,
+            a=np.transpose(fit_parameters)[2] - np.transpose(fit_parameters)[0] * floc,
             q=[(1 - alpha) / 2, (1 + alpha) / 2],
         )
 
