@@ -172,6 +172,8 @@ extracted from the same data and using the same threshold as above, but with a l
     can last for several days or more and, because of this, the default value of
     24 hours would not be adequate for such analysis.
 
+The choice matters for short bursts too. In one week of Bitcoin trading on Hyperliquid, the number of liquidation fills per minute exceeds its 99th percentile in 101 minutes. With `#!python r="5min"`, 59 peaks remain, compared with 2 for the default `#!python r="24h"`. This [notebook](https://github.com/0xArchiveIO/examples/blob/main/pyextremes-declustering/declustering.ipynb) compares several values of `r` before and after de-trending.
+
 ## Gappy records
 
 The rate of POT extremes (average number of extremes per year) is the number of
