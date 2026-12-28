@@ -106,10 +106,13 @@ def get_extremes_peaks_over_threshold(
     # and select min or max (depending on `extremes_type`) within each cluster
     extreme_indices, extreme_values = [], []
     for cluster in _generate_clusters(exceedances=exceedances, r=r):
-        extreme_indices.append(
-            cluster.idxmax() if extremes_type == "high" else cluster.idxmin()
-        )
-        extreme_values.append(cluster.loc[extreme_indices[-1]])
+        # Values are not looked up by index because it may have duplicates
+        if extremes_type == "high":
+            extreme_indices.append(cluster.idxmax())
+            extreme_values.append(cluster.max())
+        else:
+            extreme_indices.append(cluster.idxmin())
+            extreme_values.append(cluster.min())
 
     logger.debug(
         "successfully collected %d extreme events",
