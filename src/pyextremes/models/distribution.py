@@ -40,6 +40,33 @@ _SCIPY_TO_LMOMENTS3: typing.Dict[str, str] = {
 _SUPPORTED_FIT_METHODS: typing.Set[str] = {"MLE", "MOM", "Lmoments"}
 
 
+def _fit_mle(
+    distribution: scipy.stats.rv_continuous,
+    data: np.ndarray,
+    fixed_parameters: typing.Dict[str, float],
+) -> typing.List[float]:
+    """
+    Fit distribution to data using the MLE method from scipy.
+
+    The starting point used by scipy may assume a scale of 1 regardless of the units
+    of the data (https://github.com/scipy/scipy/issues/26639). For 'genextreme' the
+    fit then stops far away from the maximum likelihood without any warning.
+    To avoid this, data is divided by a factor close to its standard deviation.
+    The factor is a power of 2, so that data and parameters are scaled exactly.
+    """
+    std = np.std(data)
+    factor = 2.0 ** np.round(np.log2(std)) if np.isfinite(std) and std > 0 else 1.0
+    *shapes, loc, scale = distribution.fit(
+        data=np.asarray(data) / factor,
+        **{
+            key: value / factor if key in ["floc", "fscale"] else value
+            for key, value in fixed_parameters.items()
+        },
+        method="mle",
+    )
+    return [*shapes, loc * factor, scale * factor]
+
+
 def fit_distribution(
     distribution: scipy.stats.rv_continuous,
     data: np.ndarray,
@@ -70,7 +97,11 @@ def fit_distribution(
 
     """
     if fit_method == "MLE":
-        return list(distribution.fit(data=data, **fixed_parameters, method="mle"))
+        return _fit_mle(
+            distribution=distribution,
+            data=data,
+            fixed_parameters=fixed_parameters,
+        )
     if fit_method == "MOM":
         return list(distribution.fit(data=data, **fixed_parameters, method="mm"))
     if fit_method == "Lmoments":
