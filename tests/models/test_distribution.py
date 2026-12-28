@@ -281,6 +281,53 @@ class TestDistribution:
         for key, value in expected.items():
             assert np.isclose(actual[key], value * (1 if key == "c" else 1024))
 
-    def test_mle_constant_data(self):
-        distribution = Distribution(extremes=pd.Series([2.0] * 5), distribution="norm")
-        assert distribution.mle_parameters == {"loc": 2, "scale": 0}
+    @pytest.mark.parametrize(
+        "outliers", [{0: 1000}, {0: -50}, {0: -50, 1: 70}, {0: -1000, 1: 1000}]
+    )
+    def test_mle_with_outliers(self, outliers):
+        data = np.random.default_rng(8).gumbel(10, 1, 60)
+        for index, value in outliers.items():
+            data[index] = value
+        parameters = Distribution(
+            extremes=pd.Series(data), distribution="genextreme"
+        ).mle_parameters
+        actual = scipy.stats.genextreme.nnlf(tuple(parameters.values()), data)
+
+        # Maximum likelihood found by searching from many starting points
+        expected = min(
+            scipy.optimize.minimize(
+                scipy.stats.genextreme.nnlf,
+                x0=(shape, 10, scale),
+                args=(data,),
+                method="Nelder-Mead",
+                options={"maxiter": 2000, "maxfev": 2000},
+            ).fun
+            for shape in [-1, -0.5, -0.1, 0.1, 0.5]
+            for scale in [1, 10, 200]
+        )
+        assert actual < expected + 0.1
+
+    def test_mle_zero_iqr(self):
+        data = np.array([10.0] * 20 + [8.0, 9.0, 12.0])
+        parameters = Distribution(
+            extremes=pd.Series(data), distribution="genextreme"
+        ).mle_parameters
+        assert parameters["scale"] > 0
+        assert np.isfinite(
+            scipy.stats.genextreme.logpdf(data, *parameters.values())
+        ).all()
+
+    @pytest.mark.parametrize(
+        "distribution, rvs",
+        [
+            ("genpareto", lambda rng: rng.pareto(5, 60) + 10),
+            ("vonmises", lambda rng: rng.vonmises(1, 4, 100)),
+        ],
+    )
+    def test_mle_other_distributions_use_scipy_defaults(self, distribution, rvs):
+        data = rvs(np.random.default_rng(1))
+        parameters = Distribution(
+            extremes=pd.Series(data), distribution=distribution
+        ).mle_parameters
+        expected = getattr(scipy.stats, distribution).fit(data)
+        assert tuple(parameters.values()) == expected
