@@ -201,6 +201,14 @@ def _calculate_modified_parameters(
         r=r,
     )
 
+    # Nothing to fit if no values exceed the threshold
+    if len(extremes) == 0:
+        result["shape"] = result["scale"] = np.nan
+        for parameter in ["shape", "scale"]:
+            for bound in ["lower", "upper"]:
+                result[f"{parameter}_ci_{bound}"] = None if alpha is None else np.nan
+        return result
+
     # Extreme low values are negated, so that they exceed the negated threshold
     sign = 1 if extremes_type == "high" else -1
     values = sign * extremes.values
@@ -279,6 +287,7 @@ def plot_parameter_stability(
         If None (default), plots parameter stability for 100 equally-spaced thresholds
         between 90th (10th if extremes_type='low') percentile
         and 10th largest (smallest if extremes_type='low') value in the series.
+        Thresholds without exceedances are left out of the curves.
     r : pandas.Timedelta or value convertible to timedelta, optional
         Duration of window used to decluster the exceedances.
         By default r='24h' (24 hours).
@@ -482,6 +491,18 @@ def _calculate_return_value(
         threshold=threshold,
         r=r,
     )
+
+    # Nothing to fit if no values exceed the threshold
+    if len(model.extremes) == 0:
+        bound = None if alpha is None else np.nan
+        return {
+            "distribution_name": distribution_name,
+            "threshold": threshold,
+            "rv": np.nan,
+            "cil": bound,
+            "ciu": bound,
+        }
+
     model.fit_model(
         model="MLE",
         distribution=distribution,
@@ -553,6 +574,7 @@ def plot_return_value_stability(
         If None (default), plots return values for 100 equally-spaced thresholds
         between 90th (10th if extremes_type='low') percentile
         and 10th largest (smallest if extremes_type='low') value in the series.
+        Thresholds without exceedances are left out of the curves.
     r : pandas.Timedelta or value convertible to timedelta, optional
         Duration of window used to decluster the exceedances.
         By default r='24h' (24 hours).
@@ -748,6 +770,7 @@ def plot_aic_scores(
         If None (default), plots AIC for 100 equally-spaced thresholds
         between 90th (10th if extremes_type='low') percentile
         and 10th largest (smallest if extremes_type='low') value in the series.
+        Thresholds without exceedances are left out of the curves.
     r : pandas.Timedelta or value convertible to timedelta, optional
         Duration of window used to decluster the exceedances.
         By default r='24h' (24 hours).
@@ -806,12 +829,16 @@ def plot_aic_scores(
                 threshold=threshold,
                 r=r,
             )
-            model.fit_model(model="MLE", distribution=distribution)
+            # Nothing to fit if no values exceed the threshold
+            aic = np.nan
+            if len(model.extremes) > 0:
+                model.fit_model(model="MLE", distribution=distribution)
+                aic = model.AIC
             results.append(
                 {
                     "distribution_name": distribution_name,
                     "threshold": threshold,
-                    "aic": model.AIC,
+                    "aic": aic,
                 }
             )
     results = pd.DataFrame(data=results).sort_values("threshold", ascending=True)
@@ -880,6 +907,7 @@ def plot_threshold_stability(
         If None (default), plots metrics for 100 equally-spaced thresholds
         between 90th (10th if extremes_type='low') percentile
         and 10th largest (smallest if extremes_type='low') value in the series.
+        Thresholds without exceedances are left out of the curves.
     r : pandas.Timedelta or value convertible to timedelta, optional
         Duration of window used to decluster the exceedances.
         By default r='24h' (24 hours).
