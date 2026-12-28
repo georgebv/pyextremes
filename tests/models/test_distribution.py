@@ -5,6 +5,21 @@ import scipy.stats
 
 from pyextremes.models.distribution import Distribution
 
+# Annual peak flow of the Potomac River at Point of Rocks, 1895-2000 [100 cfs]
+# Source: U.S. Geological Survey (site 01638500), 'Potomac' in the R package extRemes
+# fmt: off
+POTOMAC = np.array([
+    685, 560, 2040, 1270, 1280, 577, 1610, 2190, 1100, 445, 714, 813, 1190,
+    1520, 830, 1680, 1060, 954, 1390, 739, 1390, 1240, 1230, 1270, 805, 1090,
+    888, 788, 407, 2770, 890, 605, 899, 1450, 1800, 1100, 368, 1580, 1230, 367,
+    1280, 4800, 3100, 1750, 1240, 936, 690, 1250, 4180, 703, 1390, 531, 421,
+    870, 1320, 647, 1280, 1270, 1180, 1090, 2140, 608, 692, 720, 557, 1240,
+    1020, 1160, 1250, 870, 978, 713, 1440, 768, 278, 921, 864, 3470, 1060,
+    1320, 1810, 1090, 1930, 1390, 1780, 695, 419, 920, 1150, 1990, 847, 3090,
+    1530, 961, 809, 398, 850, 900, 1670, 1150, 872, 3100, 852, 1230, 406, 616,
+])
+# fmt: on
+
 
 class TestDistribution:
     def test_errors(self):
@@ -238,3 +253,34 @@ class TestDistribution:
                     )
                 ),
             )
+
+    @pytest.mark.parametrize("factor", [1e-3, 1, 100, 2.8317])
+    def test_mle_does_not_depend_on_units(self, factor):
+        # Factor of 100 is flow in cfs, factor of 2.8317 is flow in m3/s
+        distribution = Distribution(
+            extremes=pd.Series(POTOMAC * factor), distribution="genextreme"
+        )
+        parameters = distribution.mle_parameters
+
+        # Shape estimated by Katz et al. (2002), doi:10.1016/S0309-1708(02)00056-8
+        # is 0.191 (scipy uses the opposite sign)
+        assert np.isclose(parameters["c"], -0.191, atol=5e-4)
+        assert np.isclose(parameters["loc"], 875.4 * factor, rtol=1e-3)
+        assert np.isclose(parameters["scale"], 425.0 * factor, rtol=1e-3)
+
+    @pytest.mark.parametrize("fixed", [{"floc": 300}, {"fscale": 500}])
+    def test_mle_fixed_parameters_do_not_depend_on_units(self, fixed):
+        expected = Distribution(
+            extremes=pd.Series(POTOMAC), distribution="genextreme", **fixed
+        ).mle_parameters
+        actual = Distribution(
+            extremes=pd.Series(POTOMAC * 1024),
+            distribution="genextreme",
+            **{key: value * 1024 for key, value in fixed.items()},
+        ).mle_parameters
+        for key, value in expected.items():
+            assert np.isclose(actual[key], value * (1 if key == "c" else 1024))
+
+    def test_mle_constant_data(self):
+        distribution = Distribution(extremes=pd.Series([2.0] * 5), distribution="norm")
+        assert distribution.mle_parameters == {"loc": 2, "scale": 0}
