@@ -40,6 +40,27 @@ _SCIPY_TO_LMOMENTS3: typing.Dict[str, str] = {
 _SUPPORTED_FIT_METHODS: typing.Set[str] = {"MLE", "MOM", "Lmoments"}
 
 
+def _get_genextreme_start(data: np.ndarray) -> typing.Tuple[float, float, float]:
+    """
+    Get starting point (shape, loc, scale) for the MLE fit of 'genextreme'.
+
+    Location and scale are estimated for the Gumbel distribution from the median and
+    the interquartile range (IQR), so that they follow the units of the data and are
+    not affected by outliers.
+    """
+    q1, q2, q3 = np.quantile(data, [0.25, 0.5, 0.75])
+    # Gumbel distribution: IQR = 1.5725 * scale, median = loc + 0.3665 * scale
+    scale = (q3 - q1) / 1.5725
+    if scale == 0:
+        scale = np.std(data)
+    loc = q2 - 0.3665 * scale
+
+    # Data must be above loc + scale / shape, the lower bound of the distribution
+    shape = -0.1
+    scale = max(scale, (loc - np.min(data)) / 9)
+    return shape, loc, scale
+
+
 def _fit_mle(
     distribution: scipy.stats.rv_continuous,
     data: np.ndarray,
@@ -48,23 +69,18 @@ def _fit_mle(
     """
     Fit distribution to data using the MLE method from scipy.
 
-    The starting point used by scipy may assume a scale of 1 regardless of the units
-    of the data (https://github.com/scipy/scipy/issues/26639). For 'genextreme' the
-    fit then stops far away from the maximum likelihood without any warning.
-    To avoid this, data is divided by a factor close to its standard deviation.
-    The factor is a power of 2, so that data and parameters are scaled exactly.
+    For 'genextreme' scipy starts from a scale of 1 regardless of the units of the
+    data (https://github.com/scipy/scipy/issues/26639). The fit can then stop far away
+    from the maximum likelihood without any warning, so a starting point is given.
     """
-    std = np.std(data)
-    factor = 2.0 ** np.round(np.log2(std)) if np.isfinite(std) and std > 0 else 1.0
-    *shapes, loc, scale = distribution.fit(
-        data=np.asarray(data) / factor,
-        **{
-            key: value / factor if key in ["floc", "fscale"] else value
-            for key, value in fixed_parameters.items()
-        },
-        method="mle",
-    )
-    return [*shapes, loc * factor, scale * factor]
+    if distribution.name == "genextreme" and np.ptp(data) > 0:
+        shape, loc, scale = _get_genextreme_start(data=data)
+        return list(
+            distribution.fit(
+                data, shape, loc=loc, scale=scale, **fixed_parameters, method="mle"
+            )
+        )
+    return list(distribution.fit(data=data, **fixed_parameters, method="mle"))
 
 
 def fit_distribution(
