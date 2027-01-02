@@ -69,6 +69,30 @@ The MLE model takes no additional arguments.
 See [Overview](7-models.md) and [Distributions](8-distributions.md)
 for the `distribution` and `distribution_kwargs` arguments.
 
+!!! warning "Data with very large or very small values"
+    Fitting `genextreme` can silently fail when the spread (e.g. standard deviation)
+    of extreme values is far from 1, such as for river discharge in cubic feet per
+    second. This happens because of
+    [how SciPy selects the starting point](https://github.com/scipy/scipy/issues/26639)
+    for the fit. Return values can then be unrealistic, or `gumbel_r` can be selected
+    instead of `genextreme` when `distribution` is not specified.
+
+    To avoid this, rescale the data so that the spread of extreme values is close to 1
+    and convert the results back to the original units:
+
+    ```python
+    factor = 1000
+
+    model = EVA(data=data / factor)
+    model.get_extremes("BM", block_size="365.2425D")
+    model.fit_model(model="MLE")
+
+    summary = model.get_summary(return_period=[10, 50, 100], alpha=0.95) * factor
+    ```
+
+    Arguments in the units of the data, such as `threshold` or fixed `floc` and
+    `fscale`, must be divided by the same factor.
+
 ## Confidence Intervals
 
 MLE produces a single best estimate of distribution parameters.

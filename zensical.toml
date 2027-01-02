@@ -14,8 +14,9 @@ strict = true
 
 nav = [
   { "Home" = [
-    "index.md",
+    { "Overview" = "index.md" },
     { "Quick Start" = "quickstart.md" },
+    { "Applications" = "applications.md" },
   ] },
   { "User Guide" = [
     { "Read First" = "user-guide/1-read-first.md" },
@@ -73,7 +74,6 @@ features = [
   "content.tabs.link",
   "content.tooltips",
   "navigation.footer",
-  "navigation.indexes",
   "navigation.instant",
   "navigation.instant.prefetch",
   "navigation.instant.progress",
