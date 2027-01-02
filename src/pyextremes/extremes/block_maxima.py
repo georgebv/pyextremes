@@ -88,11 +88,11 @@ def get_extremes_block_maxima(
             f"'min_block_count' must be a positive integer, not {min_block_count}"
         )
 
-    # Get extreme value extraction function
+    # Get extreme value extraction functions
     if extremes_type == "high":
-        extremes_func = pd.Series.idxmax
+        index_func, value_func = pd.Series.idxmax, pd.Series.max
     else:
-        extremes_func = pd.Series.idxmin
+        index_func, value_func = pd.Series.idxmin, pd.Series.min
 
     # Parse the 'block_size' argument
     if not isinstance(block_size, pd.Timedelta):
@@ -129,9 +129,10 @@ def get_extremes_block_maxima(
     extreme_indices, extreme_values = [], []
     for interval in date_time_intervals:
         ts_slice = ts.loc[(ts.index >= interval.left) & (ts.index < interval.right)]
-        if len(ts_slice) >= min_block_count:
-            extreme_indices.append(extremes_func(ts_slice))
-            extreme_values.append(ts_slice.loc[extreme_indices[-1]])
+        if ts_slice.count() >= min_block_count:
+            # Value is not looked up by index because it may have duplicates
+            extreme_indices.append(index_func(ts_slice))
+            extreme_values.append(value_func(ts_slice))
         else:
             empty_intervals += 1
             if errors == "coerce":
@@ -152,7 +153,7 @@ def get_extremes_block_maxima(
                 count_note = (
                     ""
                     if min_block_count == 1
-                    else f" ({len(ts_slice)} observations, "
+                    else f" ({ts_slice.count()} observations, "
                     f"min_block_count={min_block_count})"
                 )
                 raise ValueError(
