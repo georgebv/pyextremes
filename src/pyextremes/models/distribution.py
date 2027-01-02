@@ -40,24 +40,41 @@ _SCIPY_TO_LMOMENTS3: typing.Dict[str, str] = {
 _SUPPORTED_FIT_METHODS: typing.Set[str] = {"MLE", "MOM", "Lmoments"}
 
 
-def _get_genextreme_start(data: np.ndarray) -> typing.Tuple[float, float, float]:
+def _get_genextreme_start(
+    data: np.ndarray, fixed_parameters: typing.Dict[str, float]
+) -> typing.Tuple[float, float, float]:
     """
     Get starting point (shape, loc, scale) for the MLE fit of 'genextreme'.
 
     Location and scale are estimated for the Gumbel distribution from the median and
     the interquartile range (IQR), so that they follow the units of the data and are
-    not affected by outliers.
+    not affected by outliers. Fixed parameters are kept, and a free parameter is
+    adjusted, if needed, so that all data is possible at the starting point.
     """
     q1, q2, q3 = np.quantile(data, [0.25, 0.5, 0.75])
-    # Gumbel distribution: IQR = 1.5725 * scale, median = loc + 0.3665 * scale
-    scale = (q3 - q1) / 1.5725
-    if scale == 0:
-        scale = np.std(data)
-    loc = q2 - 0.3665 * scale
+    minimum, maximum = np.min(data), np.max(data)
 
-    # Data must be above loc + scale / shape, the lower bound of the distribution
-    shape = -0.1
-    scale = max(scale, (loc - np.min(data)) / 9)
+    shape = fixed_parameters.get("fc", -0.1)
+    # Gumbel distribution: IQR = 1.5725 * scale, median = loc + 0.3665 * scale
+    scale = fixed_parameters.get("fscale", (q3 - q1) / 1.5725 or np.std(data))
+    loc = fixed_parameters.get("floc", q2 - 0.3665 * scale)
+
+    # Distribution is bounded at loc + scale / shape: from below for a negative shape,
+    # from above for a positive shape. Data is kept within 40% of the way from loc to
+    # the bound. Where possible, data is also kept within 4 scales below loc, because
+    # the likelihood of lower values can be too small to represent.
+    min_scale = shape * ((minimum if shape < 0 else maximum) - loc) / 0.4
+    if "fscale" not in fixed_parameters:
+        scale = max(scale, min_scale, (loc - minimum) / 4)
+    elif "fc" not in fixed_parameters:
+        if min_scale > scale:
+            shape *= scale / min_scale
+    elif "floc" not in fixed_parameters:
+        loc = min(loc, minimum + 4 * scale)
+        if shape < 0:
+            loc = min(loc, minimum - 0.4 * scale / shape)
+        elif shape > 0:
+            loc = max(loc, maximum - 0.4 * scale / shape)
     return shape, loc, scale
 
 
@@ -74,7 +91,9 @@ def _fit_mle(
     from the maximum likelihood without any warning, so a starting point is given.
     """
     if distribution.name == "genextreme" and np.ptp(data) > 0:
-        shape, loc, scale = _get_genextreme_start(data=data)
+        shape, loc, scale = _get_genextreme_start(
+            data=data, fixed_parameters=fixed_parameters
+        )
         return list(
             distribution.fit(
                 data, shape, loc=loc, scale=scale, **fixed_parameters, method="mle"
