@@ -65,9 +65,17 @@ astronomy. This page lists some of this work as inspiration for your own analysi
 - [PEACH](https://github.com/Ouranosinc/peach) -
   probabilistic analysis of climate hazards by Ouranos
 
-## Add Your Work
+## Share Your Work
 
-Have you used `pyextremes` in a paper, notebook, talk, or another project?
-[Open a pull request](https://github.com/georgebv/pyextremes/edit/master/docs/applications.md)
-to add it to this page, or share it in
-[GitHub Discussions](https://github.com/georgebv/pyextremes/discussions).
+If you used `pyextremes` in your work and would like to share it, you are very welcome
+to do so - it may serve as inspiration for others! Papers, theses, notebooks, blog
+posts, talks, and tools are all welcome, from any field and of any size.
+
+- **Add it to this page** by
+  [opening a pull request](https://github.com/georgebv/pyextremes/edit/master/docs/applications.md) -
+  a link and one sentence about what you did is enough
+- **Start a conversation** in
+  [GitHub Discussions](https://github.com/georgebv/pyextremes/discussions) -
+  show your results, ask for feedback, or find others working on similar problems
+
+Work in progress is welcome too, and so are ideas for making `pyextremes` better.
