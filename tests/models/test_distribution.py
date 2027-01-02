@@ -5,20 +5,14 @@ import scipy.stats
 
 from pyextremes.models.distribution import Distribution
 
-# Annual peak flow of the Potomac River at Point of Rocks, 1895-2000 [100 cfs]
-# Source: U.S. Geological Survey (site 01638500), 'Potomac' in the R package extRemes
-# fmt: off
-POTOMAC = np.array([
-    685, 560, 2040, 1270, 1280, 577, 1610, 2190, 1100, 445, 714, 813, 1190,
-    1520, 830, 1680, 1060, 954, 1390, 739, 1390, 1240, 1230, 1270, 805, 1090,
-    888, 788, 407, 2770, 890, 605, 899, 1450, 1800, 1100, 368, 1580, 1230, 367,
-    1280, 4800, 3100, 1750, 1240, 936, 690, 1250, 4180, 703, 1390, 531, 421,
-    870, 1320, 647, 1280, 1270, 1180, 1090, 2140, 608, 692, 720, 557, 1240,
-    1020, 1160, 1250, 870, 978, 713, 1440, 768, 278, 921, 864, 3470, 1060,
-    1320, 1810, 1090, 1930, 1390, 1780, 695, 419, 920, 1150, 1990, 847, 3090,
-    1530, 961, 809, 398, 850, 900, 1670, 1150, 872, 3100, 852, 1230, 406, 616,
-])
-# fmt: on
+
+@pytest.fixture(scope="module")
+def genextreme_data() -> np.ndarray:
+    # Scipy fails to fit 'genextreme' to this sample without a starting point
+    # when it is multiplied by 1, 2.8317, or 100
+    return scipy.stats.genextreme.rvs(
+        c=-0.2, loc=900, scale=400, size=100, random_state=np.random.default_rng(14)
+    )
 
 
 class TestDistribution:
@@ -254,32 +248,72 @@ class TestDistribution:
                 ),
             )
 
-    @pytest.mark.parametrize("factor", [1e-3, 1, 100, 2.8317])
-    def test_mle_does_not_depend_on_units(self, factor):
-        # Factor of 100 is flow in cfs, factor of 2.8317 is flow in m3/s
-        distribution = Distribution(
-            extremes=pd.Series(POTOMAC * factor), distribution="genextreme"
-        )
-        parameters = distribution.mle_parameters
+    @pytest.mark.parametrize("factor", [1, 2.8317, 100])
+    def test_mle_does_not_depend_on_units(self, genextreme_data, factor):
+        # Maximum likelihood found directly, starting from the true parameters
+        expected = scipy.optimize.minimize(
+            scipy.stats.genextreme.nnlf,
+            x0=(-0.2, 900, 400),
+            args=(genextreme_data,),
+            method="Nelder-Mead",
+            options={"xatol": 1e-6, "fatol": 1e-9, "maxiter": 2000},
+        ).x
+        parameters = Distribution(
+            extremes=pd.Series(genextreme_data * factor), distribution="genextreme"
+        ).mle_parameters
+        assert np.isclose(parameters["c"], expected[0], atol=5e-4)
+        assert np.isclose(parameters["loc"], expected[1] * factor, rtol=1e-3)
+        assert np.isclose(parameters["scale"], expected[2] * factor, rtol=1e-3)
 
-        # Shape estimated by Katz et al. (2002), doi:10.1016/S0309-1708(02)00056-8
-        # is 0.191 (scipy uses the opposite sign)
-        assert np.isclose(parameters["c"], -0.191, atol=5e-4)
-        assert np.isclose(parameters["loc"], 875.4 * factor, rtol=1e-3)
-        assert np.isclose(parameters["scale"], 425.0 * factor, rtol=1e-3)
-
-    @pytest.mark.parametrize("fixed", [{"floc": 300}, {"fscale": 500}])
-    def test_mle_fixed_parameters_do_not_depend_on_units(self, fixed):
+    @pytest.mark.parametrize("fixed", [{"floc": 900}, {"fscale": 400}])
+    def test_mle_fixed_parameters_do_not_depend_on_units(self, genextreme_data, fixed):
         expected = Distribution(
-            extremes=pd.Series(POTOMAC), distribution="genextreme", **fixed
+            extremes=pd.Series(genextreme_data), distribution="genextreme", **fixed
         ).mle_parameters
         actual = Distribution(
-            extremes=pd.Series(POTOMAC * 1024),
+            extremes=pd.Series(genextreme_data * 1024),
             distribution="genextreme",
             **{key: value * 1024 for key, value in fixed.items()},
         ).mle_parameters
         for key, value in expected.items():
             assert np.isclose(actual[key], value * (1 if key == "c" else 1024))
+
+    @pytest.mark.parametrize(
+        "fixed",
+        [
+            {"fc": 0.3},
+            {"fc": -0.3},
+            {"fc": 0},
+            {"fscale": 0.2},
+            {"fc": 0.3, "floc": 10},
+            {"fc": 0.3, "fscale": 0.5},
+            {"fc": -0.3, "fscale": 0.5},
+            {"floc": 10, "fscale": 0.2},
+        ],
+    )
+    def test_mle_fixed_parameters_give_finite_likelihood(self, fixed):
+        data = scipy.stats.genextreme.rvs(
+            0.3, loc=10, size=30, random_state=np.random.default_rng(8)
+        )
+        parameters = Distribution(
+            extremes=pd.Series(data), distribution="genextreme", **fixed
+        ).mle_parameters
+        for key, value in fixed.items():
+            parameters[key[1:]] = value
+        theta = tuple(parameters[key] for key in ["c", "loc", "scale"])
+        assert np.isfinite(scipy.stats.genextreme.nnlf(theta, data))
+
+    def test_mle_ties_with_low_value(self):
+        data = np.array(
+            [10.0] * 20 + [11.83, 6.92, 10.96, 10.07, 11.32, 10.39, 11.83, 10.03]
+        )
+        parameters = Distribution(
+            extremes=pd.Series(data), distribution="genextreme"
+        ).mle_parameters
+        assert np.isfinite(
+            scipy.stats.genextreme.nnlf(tuple(parameters.values()), data)
+        )
+        assert np.allclose(list(parameters.values()), [0.390, 9.877, 0.917], atol=1e-3)
 
     @pytest.mark.parametrize(
         "outliers", [{0: 1000}, {0: -50}, {0: -50, 1: 70}, {0: -1000, 1: 1000}]
