@@ -129,7 +129,7 @@ def get_extremes_block_maxima(
     extreme_indices, extreme_values = [], []
     for interval in date_time_intervals:
         ts_slice = ts.loc[(ts.index >= interval.left) & (ts.index < interval.right)]
-        if len(ts_slice) >= min_block_count:
+        if ts_slice.count() >= min_block_count:
             # Value is not looked up by index because it may have duplicates
             extreme_indices.append(index_func(ts_slice))
             extreme_values.append(value_func(ts_slice))
@@ -153,7 +153,7 @@ def get_extremes_block_maxima(
                 count_note = (
                     ""
                     if min_block_count == 1
-                    else f" ({len(ts_slice)} observations, "
+                    else f" ({ts_slice.count()} observations, "
                     f"min_block_count={min_block_count})"
                 )
                 raise ValueError(

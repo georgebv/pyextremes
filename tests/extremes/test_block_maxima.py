@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 import pytest
 
 from pyextremes.extremes import get_extremes
@@ -102,3 +103,38 @@ def test_min_last_block(battery_wl, extremes_type):
     assert np.allclose(
         extremes_full.values[:-1], extremes_trimmed.values, atol=0.01, rtol=0
     )
+
+
+@pytest.mark.parametrize("extremes_type", ["high", "low"])
+def test_all_nan_block(extremes_type):
+    sign = 1 if extremes_type == "high" else -1
+    kwargs = {
+        "ts": sign
+        * pd.Series(
+            [1, 2, np.nan, np.nan, 3, 5],
+            index=pd.date_range("2021-01-01", periods=6),
+        ),
+        "method": "BM",
+        "extremes_type": extremes_type,
+        "block_size": "2D",
+    }
+
+    # Test errors=raise
+    with pytest.raises(ValueError, match=r"no data in block"):
+        get_extremes(errors="raise", **kwargs)
+    with pytest.raises(ValueError, match=r"0 observations, min_block_count=2"):
+        get_extremes(errors="raise", min_block_count=2, **kwargs)
+
+    # Test errors=ignore
+    with pytest.warns(NoDataBlockWarning, match=r"1 blocks contained no data"):
+        extremes = get_extremes(errors="ignore", **kwargs)
+    assert list(extremes.index) == list(pd.to_datetime(["2021-01-02", "2021-01-06"]))
+    assert list(extremes) == [2 * sign, 5 * sign]
+
+    # Test errors=coerce
+    with pytest.warns(NoDataBlockWarning, match=r"1 blocks contained no data"):
+        extremes = get_extremes(errors="coerce", **kwargs)
+    assert list(extremes.index) == list(
+        pd.to_datetime(["2021-01-02", "2021-01-04", "2021-01-06"])
+    )
+    assert list(extremes) == [2 * sign, 3.5 * sign, 5 * sign]
