@@ -2,31 +2,19 @@
 title: pyextremes
 ---
 
-<h1 align="center" style="font-size:50px; margin:-20px 10px -20px 10px; color:var(--md-typeset-color)">
+<h1 align="center" style="clear:both; font-size:50px; margin:-20px 10px -20px 10px; color:var(--md-typeset-color)">
     <em>pyextremes</em>
 </h1>
 <p align="center">
     <em>Extreme Value Analysis (EVA) in Python</em>
 </p>
 <p align="center">
-<a href="https://github.com/georgebv/pyextremes/actions/workflows/test.yml" target="_blank">
-    <img src="https://github.com/georgebv/pyextremes/actions/workflows/test.yml/badge.svg?event=pull_request" alt="Test">
-</a>
-<a href="https://codecov.io/gh/georgebv/pyextremes" target="_blank">
-    <img src="https://codecov.io/gh/georgebv/pyextremes/branch/master/graph/badge.svg" alt="Coverage">
-</a>
-<a href="https://georgebv.github.io/pyextremes/" target="_blank">
-    <img src="https://github.com/georgebv/pyextremes/actions/workflows/docs.yml/badge.svg?branch=master" alt="Docs">
-</a>
-<a href="https://pypi.org/project/pyextremes" target="_blank">
-    <img src="https://img.shields.io/pypi/v/pyextremes.svg" alt="PyPI Package">
-</a>
-<a href="https://pypi.org/project/pyextremes" target="_blank">
-    <img src="https://img.shields.io/pypi/pyversions/pyextremes.svg" alt="Python Versions">
-</a>
-<a href="https://anaconda.org/conda-forge/pyextremes" target="_blank">
-    <img src="https://img.shields.io/conda/vn/conda-forge/pyextremes.svg" alt="Anaconda Package">
-</a>
+<a href="https://github.com/georgebv/pyextremes/actions/workflows/test.yml" target="_blank"><img src="https://github.com/georgebv/pyextremes/actions/workflows/test.yml/badge.svg?event=pull_request" alt="Test"></a>
+<a href="https://codecov.io/gh/georgebv/pyextremes" target="_blank"><img src="https://codecov.io/gh/georgebv/pyextremes/branch/master/graph/badge.svg" alt="Coverage"></a>
+<a href="https://georgebv.github.io/pyextremes/" target="_blank"><img src="https://github.com/georgebv/pyextremes/actions/workflows/docs.yml/badge.svg?branch=master" alt="Docs"></a>
+<a href="https://pypi.org/project/pyextremes" target="_blank"><img src="https://img.shields.io/pypi/v/pyextremes.svg" alt="PyPI Package"></a>
+<a href="https://pypi.org/project/pyextremes" target="_blank"><img src="https://img.shields.io/pypi/pyversions/pyextremes.svg" alt="Python Versions"></a>
+<a href="https://anaconda.org/conda-forge/pyextremes" target="_blank"><img src="https://img.shields.io/conda/vn/conda-forge/pyextremes.svg" alt="Anaconda Package"></a>
 </p>
 
 ---
